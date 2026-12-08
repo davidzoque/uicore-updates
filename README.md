@@ -15,15 +15,26 @@ This plugin bridges that gap.
 - Adds the UiCore Pro update to the standard WordPress theme update list, so any
   tool that reads that list can see it and run it.
 - Works with white-label themes: the theme keeps its folder and its name.
-- After the theme updates, installs the UiCore Framework bundled in the new
-  version (plus Element Pack and MetForm Pro if they are active), the same way
-  UiCore's own Update button does.
-- Rebuilds the theme CSS over HTTPS. When UiCore regenerates it outside HTTPS, it
-  writes the icon font URL with `http://`, the browser blocks it and the theme
-  icons show up as empty squares.
+- After the theme updates, finishes the job within seconds, without waiting for
+  WP-Cron or a visitor: installs the UiCore Framework bundled in the new version
+  (plus Element Pack and MetForm Pro if they are active), rebuilds the theme
+  CSS/JS with a new `settings_version` and clears the caches. It works the same
+  whether the update is launched from the WordPress dashboard, a site management
+  tool such as Modular DS, WP-CLI or WordPress auto-updates.
+- Never writes `http://` URLs of your own domain into the theme CSS. When UiCore
+  regenerates it outside HTTPS, it writes the icon font URL with `http://`, the
+  browser blocks it and the theme icons show up as empty squares.
+- Keeps UiCore Animate and UiCore Blocks working: if UiCore rebuilds its combined
+  CSS/JS files from wp-admin or WP-Cron, where those plugins do not load their
+  frontend hooks, the entrance script, keyframes and block styles would be left
+  out and animated sections would stay invisible. The plugin adds them in any
+  context, without duplicates.
 - Deletes `uicore-theme-update.zip`, the package that UiCore's updater leaves in
   `wp-content/uploads`.
-- Clears the WP Compress and LiteSpeed Cache caches after the update.
+- Hard-purges the WP Compress cache (including its Cloudflare HTML cache) and the
+  LiteSpeed Cache after the update.
+- Only acts when UiCore Pro is the active theme, so it is safe to leave installed
+  on sites that switch themes.
 - Keeps UiCore's internal templates (Theme Builder headers, footers and popups,
   and the brand kit) out of the sitemap and adds `noindex` to them, so Google
   doesn't index them as standalone pages. Works with the WordPress sitemap,
@@ -60,11 +71,30 @@ update ran.
 3. **Safety check:** if the package comes with a different folder name than your
    installed theme, the update is cancelled before WordPress removes the old theme
    folder, so the site is never left without its parent theme.
-4. In a separate request (via WP-Cron, as UiCore's panel does) it installs the
-   plugins bundled in the new theme version.
-5. On the next HTTPS request it rebuilds the theme CSS, removes the leftover zip
-   and clears the caches. Every 12 hours it also checks that the CSS has no
-   `http://` URLs for your domain and rebuilds it if needed.
+4. After the update, the plugin keeps a pending marker and, when the request
+   that ran the update finishes, calls the site itself with a single-use token
+   (a POST to the home page, sent straight to the server so it does not go
+   through the CDN). That request installs the plugins bundled in the new theme
+   version. When it is done it calls the site once more, now with the new
+   framework loaded, to rebuild the theme CSS/JS (`settings_version` changes, so
+   browsers fetch the new files), remove the leftover zip and purge the caches.
+   Tokens are stored hashed, expire after 10 minutes and work once; anything
+   else on that endpoint gets a 403 and does nothing.
+5. If the self-call fails, a WP-Cron event 3 minutes later (and the next
+   administrator visit to wp-admin) finishes the work in place. It tries at most
+   three times and never loops.
+6. If the update was launched from UiCore's own Update button, UiCore installs
+   the framework and rebuilds by itself, so the plugin only deletes the zip and
+   purges the caches about 90 seconds later.
+7. Whenever UiCore builds its combined CSS/JS files, in any context, the plugin
+   adds the UiCore Animate and UiCore Blocks files if those plugins are active and
+   the files are missing, and forces `https://` for your own domain.
+8. Every 12 hours, on a regular front-end visit (never on wp-admin, WP-Cron, REST
+   or AJAX), it checks that the CSS has no `http://` URLs for your domain, that
+   `uicore-global.js` still has the UiCore Animate entrance script and that
+   `uicore-global.css` has the UiCore Blocks styles. If not, it rebuilds once
+   after the response has been sent, so the visitor never waits. Each problem
+   is fixed only once until the file is healthy again.
 
 ## Compatibility
 
@@ -88,6 +118,31 @@ To publish a new version, bump `Version:` in the plugin header and
 builds `uicore-updates.zip` and creates the release. Releases have no notes on
 purpose: some plugins bundle a copy of Plugin Update Checker without Parsedown,
 and it crashes when a release has notes.
+
+## Changelog
+
+### 1.1.0
+
+- New: the whole post-update flow now runs within seconds and in any context
+  (dashboard, Modular DS, WP-CLI, auto-updates), through a secured self-call with
+  a WP-Cron and wp-admin fallback. The CSS/JS are rebuilt by UiCore itself, so
+  `settings_version` changes and browsers load the new files.
+- New: UiCore Blocks styles are always included in the global CSS.
+- New: `http://` URLs of your own domain are never written into the theme CSS.
+- New: hard purge of WP Compress (and its Cloudflare HTML cache) and LiteSpeed
+  Cache after the update. The old purge was a soft one.
+- New: 12-hour health check also covers UiCore Blocks, runs only on regular
+  front-end visits and never makes a visitor wait.
+- Fix: UiCore Animate's entrance script and keyframes could be missing from
+  `uicore-global.js` / `uicore-global.css` when UiCore rebuilt them from wp-admin
+  or WP-Cron, leaving animated sections invisible. They are now always added.
+- Fix: the plugin no longer interferes with theme updates when another theme is
+  active.
+- Fix: a stale update notice no longer lingers after the theme was updated by
+  another route.
+- Improvement: installation lock is atomic, and Parsedown is loaded only when
+  needed.
+- The plugin row now shows the result of the last update.
 
 ## License
 

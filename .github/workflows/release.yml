@@ -27,6 +27,12 @@ jobs:
             echo "::error::La versión del header ($PLUGIN_VERSION) no coincide con el tag ($TAG_VERSION)."
             exit 1
           fi
+          CONST_VERSION=$(grep -oP "define\( 'DOX_UU_VERSION', '\K[0-9.]+" uicore-updates.php)
+          echo "Constante DOX_UU_VERSION: $CONST_VERSION"
+          if [ "$TAG_VERSION" != "$CONST_VERSION" ]; then
+            echo "::error::DOX_UU_VERSION ($CONST_VERSION) no coincide con el tag ($TAG_VERSION)."
+            exit 1
+          fi
 
       - name: Construir ZIP limpio
         run: |
@@ -36,6 +42,9 @@ jobs:
             --exclude='.github' \
             --exclude='build' \
             --exclude='*.zip' \
+            --exclude='.DS_Store' \
+            --exclude='Thumbs.db' \
+            --exclude='desktop.ini' \
             ./ build/uicore-updates/
           cd build
           zip -rq uicore-updates.zip uicore-updates
