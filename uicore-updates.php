@@ -3,7 +3,7 @@
  * Plugin Name: UiCore Updates
  * Plugin URI:  https://github.com/davidzoque/uicore-updates
  * Description: Shows UiCore Pro theme updates (including white-label themes) as regular WordPress updates, so they appear in Dashboard > Updates and in Modular DS. After the theme updates, it installs the bundled UiCore Framework, rebuilds the theme CSS and JS over HTTPS and clears the caches within seconds.
- * Version:     1.1.0
+ * Version:     1.1.1
  * Author:      Dox Studio
  * Author URI:  https://doxstudio.com
  * License:     GPL-2.0+
@@ -16,28 +16,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DOX_UU_VERSION', '1.1.0' );
+define( 'DOX_UU_VERSION', '1.1.1' );
 define( 'DOX_UU_FILE', __FILE__ );
 
 // ─── Auto-actualizaciones desde GitHub (Plugin Update Checker) ────────────────
-// El plugin se actualiza desde las releases del repo público, con el ZIP limpio
-// que adjunta el workflow. El filtro del nombre evita que PUC coja otro adjunto
-// si algún día la release lleva más de uno.
+// El plugin lee un info.json estático que el workflow adjunta a cada release.
+// Esa descarga sale de github.com y no cuenta contra el límite de 60 peticiones
+// por hora de la API REST de GitHub, que se agotaría con muchas webs en la misma
+// IP. La ruta larga hace que PUC use el modo JSON y no el modo GitHub. El slug no
+// cambia, así que la opción guardada external_updates-uicore-updates se conserva.
 $dox_uu_puc = __DIR__ . '/vendor/plugin-update-checker/plugin-update-checker.php';
 if ( file_exists( $dox_uu_puc ) ) {
 	require_once $dox_uu_puc;
 	$dox_uu_update_checker = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker(
-		'https://github.com/davidzoque/uicore-updates/',
+		'https://github.com/davidzoque/uicore-updates/releases/latest/download/info.json',
 		__FILE__,
 		'uicore-updates'
 	);
-	$dox_uu_update_checker->setBranch( 'main' );
-	$dox_uu_update_checker->getVcsApi()->enableReleaseAssets( '/^uicore-updates\.zip$/' );
 }
 
 // Hide My WP trae su propia copia de esta misma versión del actualizador, pero
 // sin Parsedown. Si la suya se carga antes, leer una release con notas da un
-// error fatal ("Class Parsedown not found"). Nuestra copia de Parsedown y del
+// error fatal ("Class Parsedown not found"). El modo JSON actual no usa
+// Parsedown, pero se deja como red de seguridad. Nuestra copia de Parsedown y del
 // lector de readme se carga solo cuando alguien las pide y todavía no existen,
 // así que no cuesta nada en las visitas normales.
 spl_autoload_register(

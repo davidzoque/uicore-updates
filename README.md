@@ -115,11 +115,19 @@ theme's Updates tab.
 
 To publish a new version, bump `Version:` in the plugin header and
 `DOX_UU_VERSION`, commit to `main` and push a `vX.Y.Z` tag. The GitHub workflow
-builds `uicore-updates.zip` and creates the release. Releases have no notes on
+builds `uicore-updates.zip` and `info.json` (the metadata that installed sites
+read to find the new version) and attaches both to the release. Releases have no notes on
 purpose: some plugins bundle a copy of Plugin Update Checker without Parsedown,
 and it crashes when a release has notes.
 
 ## Changelog
+
+### 1.1.1
+
+- Improvement: the plugin now updates itself from a static `info.json` file
+  attached to each release instead of the GitHub API. Sites read it as a plain
+  download from github.com, so on-demand update checks from many sites on one
+  server no longer run into GitHub's API rate limit.
 
 ### 1.1.0
 

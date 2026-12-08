@@ -1,7 +1,8 @@
 name: Build release ZIP
 
 # Al pushear un tag v* se crea la release con un ZIP limpio del plugin.
-# Plugin Update Checker (enableReleaseAssets) sirve ese ZIP a los sitios.
+# Tambien adjunta info.json: los sitios lo leen (Plugin Update Checker en modo
+# JSON) desde github.com, sin pasar por la API de GitHub y su limite por hora.
 
 on:
   push:
@@ -49,10 +50,20 @@ jobs:
           cd build
           zip -rq uicore-updates.zip uicore-updates
 
-      - name: Crear release y adjuntar ZIP
+      - name: Construir info.json (metadatos para Plugin Update Checker)
+        run: |
+          python3 .github/scripts/build-info-json.py uicore-updates.php README.md build/info.json
+          # Si el JSON no es valido o le faltan campos clave, el workflow falla
+          # antes de publicar, para no romper las actualizaciones de las webs.
+          jq -e --arg v "${GITHUB_REF_NAME#v}" '.version == $v and (.name | length > 0) and (.download_url | endswith("/uicore-updates.zip"))' build/info.json
+          cat build/info.json
+
+      - name: Crear release y adjuntar ZIP e info.json
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          files: build/uicore-updates.zip
+          files: |
+            build/uicore-updates.zip
+            build/info.json
           # Sin notas: la copia del actualizador que trae Hide My WP no tiene
           # Parsedown y da error fatal al leer una release con texto.
           generate_release_notes: false
